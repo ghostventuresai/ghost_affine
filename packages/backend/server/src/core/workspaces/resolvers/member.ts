@@ -234,6 +234,42 @@ export class WorkspaceMemberResolver {
     return results;
   }
 
+  @Mutation(() => Boolean)
+  async resendMemberInvite(
+    @CurrentUser() me: CurrentUser,
+    @Args('workspaceId') workspaceId: string,
+    @Args('inviteId') inviteId: string
+  ) {
+    await this.ac
+      .user(me.id)
+      .workspace(workspaceId)
+      .assert('Workspace.Users.Manage');
+
+    const role = await this.models.workspaceUser.getById(inviteId);
+
+    if (!role || role.workspaceId !== workspaceId) {
+      throw new MemberNotFoundInSpace({ spaceId: workspaceId });
+    }
+
+    if (role.status === WorkspaceMemberStatus.Accepted) {
+      throw new AlreadyInSpace({ spaceId: workspaceId });
+    }
+
+    if (role.status !== WorkspaceMemberStatus.Pending) {
+      throw new InvalidInvitation();
+    }
+
+    const invitee = await this.models.user.get(role.userId);
+    if (!invitee) {
+      throw new UserNotFound();
+    }
+
+    return await this.workspaceService.sendInvitationNotification(
+      me.id,
+      inviteId
+    );
+  }
+
   @ResolveField(() => InviteLink, {
     description: 'invite link for workspace',
     nullable: true,

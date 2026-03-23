@@ -76,6 +76,55 @@ export const MemberOptions = ({
     });
   }, [openRemoveConfirmModal, member, t]);
 
+  const handleResendInvite = useCallback(() => {
+    const inviteeName = member.name || member.email || member.id;
+    if (!member.email) {
+      notify.error({
+        title: 'Operation failed',
+        message: t['com.affine.payment.member.team.resendInvite.noEmail'](),
+      });
+      return;
+    }
+
+    membersService
+      .resendMemberInvite(member.inviteId)
+      .then(result => {
+        if (result) {
+          notify.success({
+            title:
+              t['com.affine.payment.member.team.resendInvite.notify.title'](),
+            message: t.t(
+              'com.affine.payment.member.team.resendInvite.notify.message',
+              {
+                name: inviteeName,
+              }
+            ),
+          });
+          membersService.members.revalidate();
+        } else {
+          notify({
+            title:
+              t[
+                'com.affine.payment.member.team.resendInvite.cooldown.notify.title'
+              ](),
+            message: t.t(
+              'com.affine.payment.member.team.resendInvite.cooldown.notify.message',
+              {
+                name: inviteeName,
+                second: '',
+              }
+            ),
+          });
+        }
+      })
+      .catch(error => {
+        notify.error({
+          title: 'Operation failed',
+          message: error.message,
+        });
+      });
+  }, [member, membersService, t]);
+
   const handleApprove = useCallback(() => {
     membersService
       .approveMember(member.id)
@@ -141,6 +190,7 @@ export const MemberOptions = ({
         });
       });
   }, [member, membersService, t]);
+
   const handleChangeToCollaborator = useCallback(() => {
     membersService
       .adjustMemberPermission(member.id, Permission.Collaborator)
@@ -228,6 +278,13 @@ export const MemberOptions = ({
           ].includes(member.status),
       },
       {
+        label: t['com.affine.payment.member.team.resendInvite'](),
+        onClick: handleResendInvite,
+        show:
+          (isAdmin || isOwner) &&
+          [WorkspaceMemberStatus.Pending].includes(member.status),
+      },
+      {
         label: t['com.affine.payment.member.team.remove'](),
         onClick: handleRemove,
         show:
@@ -268,6 +325,7 @@ export const MemberOptions = ({
     handleChangeToCollaborator,
     handleDecline,
     handleRemove,
+    handleResendInvite,
     handleRetryPayment,
     handleRevoke,
     isAdmin,
